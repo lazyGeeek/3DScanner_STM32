@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visualizer:
+    name: Visualizer (${{ matrix.preset }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [tests, asan, tsan, release]
+    defaults:
+      run:
+        working-directory: Visualizer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build clang clang-tidy \
+            libgl-dev libegl-dev libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdbus-1-dev libudev-dev \
+            xvfb libgl1-mesa-dri
+
+      # SDL3, ImGui and GLEW are built by the submodules' scripts: reuse them
+      # until a submodule or a dependency script changes.
+      - name: Dependency cache key
+        id: deps
+        run: |
+          echo "key=deps-${{ runner.os }}-$(git submodule status | sha256sum | cut -c1-16)-${{ hashFiles('Visualizer/thirdparty/build_dependencies.py') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore dependencies
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            Visualizer/external/*/thirdparty/bins
+            Visualizer/external/*/thirdparty/include
+            Visualizer/external/*/thirdparty/libs
+          key: ${{ steps.deps.outputs.key }}
+
+      - name: Build dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: python3 thirdparty/build_dependencies.py
+
+      # TSan needs the address-space randomisation the runner's kernel
+      # configures to be lower, or it aborts at start.
+      - name: Prepare for TSan
+        if: matrix.preset == 'tsan'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        if: matrix.preset != 'release'
+        run: ctest --preset ${{ matrix.preset }}
+
+      # Starts the app on a virtual display with the simulator, renders
+      # 300 frames and saves the last one.
+      - name: Run the app
+        if: matrix.preset == 'release'
+        env:
+          SDL_VIDEO_DRIVER: x11
+        run: |
+          xvfb-run -s "-screen 0 1600x1000x24" \
+            ./bin/x86_64/linux/Release/Visualizer --simulate --frames 300 \
+            --screenshot "$RUNNER_TEMP/visualizer.ppm"
+          test -s "$RUNNER_TEMP/visualizer.ppm"
+
+      - name: Upload screenshot
+        if: matrix.preset == 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: visualizer-screenshot
+          path: ${{ runner.temp }}/visualizer.ppm
+
+  firmware:
+    name: Firmware (${{ matrix.preset }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [Debug, Release]
+    env:
+      ARM_TOOLCHAIN: arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi
+    defaults:
+      run:
+        working-directory: Device
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Restore Arm toolchain
+        id: toolchain
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/${{ env.ARM_TOOLCHAIN }}
+          key: ${{ env.ARM_TOOLCHAIN }}
+
+      - name: Download Arm toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o toolchain.tar.xz \
+            "https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/$ARM_TOOLCHAIN.tar.xz"
+          tar -xf toolchain.tar.xz
+          rm toolchain.tar.xz
+
+      - name: Add toolchain to PATH
+        run: echo "$RUNNER_TEMP/$ARM_TOOLCHAIN/bin" >> "$GITHUB_PATH"
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Size
+        run: arm-none-eabi-size build/${{ matrix.preset }}/Scanner.elf

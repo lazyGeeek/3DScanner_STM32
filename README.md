@@ -1,5 +1,7 @@
 # Scanner
 
+[![CI](https://github.com/lazyGeeek/3DScanner_STM32/actions/workflows/ci.yml/badge.svg)](https://github.com/lazyGeeek/3DScanner_STM32/actions/workflows/ci.yml)
+
 A hand-held 3D scanner. An STM32F411 "BlackPill" reads a GY-86 (MPU6050
 accelerometer and gyroscope, HMC5883L magnetometer, MS5611 barometer) and an
 HC-SR04 ultrasonic rangefinder, estimates its own position and orientation,
@@ -75,6 +77,10 @@ Presets: `debug`, `release`, `tests`, `asan`, `tsan`, `coverage`. Outputs go to
 ```sh
 cmake --preset tests && cmake --build --preset tests && ctest --preset tests
 ```
+
+CI (`.github/workflows/ci.yml`) runs the `tests`, `asan` and `tsan` presets,
+builds `release` and runs it on a virtual display against the simulator, and
+builds the firmware in Debug and Release.
 
 Command line: `--simulate` connects to the simulator at start;
 `--frames N --screenshot out.ppm` renders N frames and saves the last one
