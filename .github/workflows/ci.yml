@@ -21,6 +21,10 @@ jobs:
       fail-fast: false
       matrix:
         preset: [tests, asan, tsan, release]
+    env:
+      # The code needs a recent Clang (std::expected, among others): Ubuntu
+      # 24.04's Clang 18 doesn't provide it with that libstdc++.
+      LLVM_VERSION: 22
     defaults:
       run:
         working-directory: Visualizer
@@ -31,20 +35,33 @@ jobs:
 
       - name: Install packages
         run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
+            | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-$LLVM_VERSION main" \
+            | sudo tee /etc/apt/sources.list.d/llvm.list
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build clang clang-tidy \
+            ninja-build clang-$LLVM_VERSION clang-tidy-$LLVM_VERSION \
+            libclang-rt-$LLVM_VERSION-dev \
             libgl-dev libegl-dev libx11-dev libxext-dev libxrandr-dev \
             libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxkbcommon-dev \
             libwayland-dev wayland-protocols libdbus-1-dev libudev-dev \
             xvfb libgl1-mesa-dri
+          # The presets ask for "clang" and "clang++".
+          echo "/usr/lib/llvm-$LLVM_VERSION/bin" >> "$GITHUB_PATH"
+
+      - name: Tool versions
+        run: |
+          clang++ --version | head -1
+          clang-tidy --version | grep -i version
+          cmake --version | head -1
 
       # SDL3, ImGui and GLEW are built by the submodules' scripts: reuse them
       # until a submodule or a dependency script changes.
       - name: Dependency cache key
         id: deps
         run: |
-          echo "key=deps-${{ runner.os }}-$(git submodule status | sha256sum | cut -c1-16)-${{ hashFiles('Visualizer/thirdparty/build_dependencies.py') }}" >> "$GITHUB_OUTPUT"
+          echo "key=deps-${{ runner.os }}-llvm$LLVM_VERSION-$(git submodule status | sha256sum | cut -c1-16)-${{ hashFiles('Visualizer/thirdparty/build_dependencies.py') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore dependencies
         id: cache
