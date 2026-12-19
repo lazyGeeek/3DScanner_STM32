@@ -1,0 +1,5 @@
+InheritParentConfig: true
+# Tests read optionals right after ASSERT_TRUE(x.has_value()), which ends the
+# test when it fails. clang-tidy before 24 doesn't see that and reports every
+# such access; the check stays on for the application code.
+Checks: '-bugprone-unchecked-optional-access'
