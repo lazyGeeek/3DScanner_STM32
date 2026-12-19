@@ -1,2 +1,8 @@
 Checks: 'clang-analyzer-*,bugprone-*,performance-*,modernize-*,-modernize-use-trailing-return-type'
 WarningsAsErrors: '*'
+# Check every header of this project...
+HeaderFilterRegex: '.*'
+# ...but not ../Shared: C99 headers the firmware compiles too, where C++
+# advice (using instead of typedef, enum base types) can't apply. Set
+# explicitly because the defaults differ between clang-tidy versions.
+ExcludeHeaderFilterRegex: '.*/Shared/include/.*'
