@@ -351,14 +351,11 @@ MigrationBackup/
 
 # Custom ignore rules
 !thirdparty/**
-# thirdparty/bins/
-# thirdparty/include/
-# thirdparty/libs/
-thirdparty/bootstrap/
-thirdparty/external_libs/temp
-thirdparty/external_libs/local
-thirdparty/external_libs/web
+thirdparty/bins/
+thirdparty/include/
+thirdparty/libs/
+thirdparty/temp/
 !src/**
 build/
-**/.DS_Store
-**/.vscode
+bin/
+

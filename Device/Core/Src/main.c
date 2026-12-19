@@ -22,14 +22,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-// #include "mpu6050.h"
-// #include "hmc5883l.h"
-#include "gy_86.h"
-#include "hc_sr04.h"
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <math.h>
+#include "app.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -48,47 +41,13 @@
 
 /* Private variables ---------------------------------------------------------*/
 I2C_HandleTypeDef hi2c1;
+
 TIM_HandleTypeDef htim3;
+
+UART_HandleTypeDef huart1;
+UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-I2C_HandleTypeDef hi2c1;
-TIM_HandleTypeDef htim3;
-
-uint32_t position = 0;
-
-uint32_t distance = 0;
-GY_86_t sensorData;
-uint32_t timeDelta = 0.0;
-
-// 4 bytes distance + 12 bytes ultrasonic sensor data = 16 bytes NOT + 4 bytes crc + last zero bytes as message end = 21 bytes
-// Sesor Data: 2 bytes X, 2 bytes Y, 2 bytes Z, 2 bytes Pitch, 2 bytes Yaw, 2 bytes Roll
-#define SIZE 15
-
-char temperatureBuffer[ SIZE ] = { 0 };
-
-#define OUT_BUFF_SIZE 512
-char out_buffer[ OUT_BUFF_SIZE ] = { 0 };
-
-char out_message[] = "{\n" \
-    "\t\"Distance\": %u,\n" \
-    "\t\"Accel\": {\n"
-    "\t\t\"X\": %u,\n" \
-    "\t\t\"Y\": %u,\n" \
-    "\t\t\"Z\": %u\n" \
-    "\t},\n" \
-    "\t\"Gyro\": {" \
-    "\t\t\"X\": %u,\n" \
-    "\t\t\"Y\": %u,\n" \
-    "\t\t\"Z\": %u\n" \
-    "\t},\n" \
-    "\t\"Magnet\": {" \
-    "\t\t\"X\": %u,\n" \
-    "\t\t\"Y\": %u,\n" \
-    "\t\t\"Z\": %u\n" \
-    "\t},\n" \
-    "\t\"Temperature\": %s,\n" \
-    "\t\"TimeDelta\": %u\n" \
-"}\0";
 
 /* USER CODE END PV */
 
@@ -97,9 +56,10 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_TIM3_Init(void);
+static void MX_USART1_UART_Init(void);
+static void MX_USART2_UART_Init(void);
 /* USER CODE BEGIN PFP */
-void DoubleToString( char* buffer, size_t size, double value );
-extern uint8_t CDC_Transmit_FS( uint8_t* buf, uint16_t len );
+
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -137,55 +97,28 @@ int main(void)
   MX_GPIO_Init();
   MX_I2C1_Init();
   MX_TIM3_Init();
+  MX_USART1_UART_Init();
+  MX_USART2_UART_Init();
   MX_USB_DEVICE_Init();
   /* USER CODE BEGIN 2 */
-
-    if ( MPU6050_Init( &hi2c1 ) )
-    {
-        uint8_t buffer[] = "{\n\t\"Error\": \"Can't initialize MPU6050\"\n}\0";
-        CDC_Transmit_FS( buffer, strlen( ( char* ) buffer ) + 1 );
-        while( 1 );
-    }
-    MPU6050_Bypass( &hi2c1 );
-    // HMC5883L_Setup( &hi2c1 );
-    if ( HMC5883L_Setup( &hi2c1 ) )
-    {
-        uint8_t buffer[] = "{\n\t\"Error\": \"Can't initialize HMC5883L\"\n}\0";
-        CDC_Transmit_FS( buffer, strlen( ( char* ) buffer ) + 1 );
-        while( 1 );
-    }
-    MPU6050_Master( &hi2c1 );
-    MPU6050_Slave_Read( &hi2c1 );
-
-    HC_SR04_Init( &htim3 );
-
+  const app_peripherals peripherals = {
+      .i2c = &hi2c1,
+      .timer = &htim3,
+      .wifi = &huart1,
+      .radio = &huart2,
+  };
+  app_init(&peripherals);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-    while ( 1 )
-    {
-        HC_SR04_Read( &htim3, &distance );
-        GY_86_Read_All( &hi2c1, &sensorData, &timeDelta );
-
-        memset( temperatureBuffer, 0, SIZE );
-        DoubleToString( temperatureBuffer, SIZE, sensorData.Temperature );
-
-        memset( out_buffer, 0, OUT_BUFF_SIZE );
-        uint16_t out_size = sprintf( out_buffer, out_message, distance, 
-            sensorData.Accel_X_RAW, sensorData.Accel_Y_RAW, sensorData.Accel_Z_RAW,
-            sensorData.Gyro_X_RAW, sensorData.Gyro_Y_RAW, sensorData.Gyro_Z_RAW,
-            sensorData.Mag_X_RAW, sensorData.Mag_Y_RAW, sensorData.Mag_Z_RAW,
-            temperatureBuffer,
-            timeDelta );
-        out_buffer[ out_size ] = '\0';
-        
-        CDC_Transmit_FS( ( uint8_t* )out_buffer, out_size + 1 );
-
+  while (1)
+  {
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    }
+    app_poll();
+  }
   /* USER CODE END 3 */
 }
 
@@ -314,6 +247,72 @@ static void MX_TIM3_Init(void)
 }
 
 /**
+  * @brief USART1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_USART1_UART_Init(void)
+{
+
+  /* USER CODE BEGIN USART1_Init 0 */
+
+  /* USER CODE END USART1_Init 0 */
+
+  /* USER CODE BEGIN USART1_Init 1 */
+
+  /* USER CODE END USART1_Init 1 */
+  huart1.Instance = USART1;
+  huart1.Init.BaudRate = 115200;
+  huart1.Init.WordLength = UART_WORDLENGTH_8B;
+  huart1.Init.StopBits = UART_STOPBITS_1;
+  huart1.Init.Parity = UART_PARITY_NONE;
+  huart1.Init.Mode = UART_MODE_TX_RX;
+  huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  huart1.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&huart1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART1_Init 2 */
+
+  /* USER CODE END USART1_Init 2 */
+
+}
+
+/**
+  * @brief USART2 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_USART2_UART_Init(void)
+{
+
+  /* USER CODE BEGIN USART2_Init 0 */
+
+  /* USER CODE END USART2_Init 0 */
+
+  /* USER CODE BEGIN USART2_Init 1 */
+
+  /* USER CODE END USART2_Init 1 */
+  huart2.Instance = USART2;
+  huart2.Init.BaudRate = 9600;
+  huart2.Init.WordLength = UART_WORDLENGTH_8B;
+  huart2.Init.StopBits = UART_STOPBITS_1;
+  huart2.Init.Parity = UART_PARITY_NONE;
+  huart2.Init.Mode = UART_MODE_TX_RX;
+  huart2.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  huart2.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&huart2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART2_Init 2 */
+
+  /* USER CODE END USART2_Init 2 */
+
+}
+
+/**
   * @brief GPIO Initialization Function
   * @param None
   * @retval None
@@ -325,16 +324,27 @@ static void MX_GPIO_Init(void)
   /* USER CODE END MX_GPIO_Init_1 */
 
   /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOH_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+
+  /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin : PA3 */
-  GPIO_InitStruct.Pin = GPIO_PIN_3;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  /*Configure GPIO pin : PC13 */
+  GPIO_InitStruct.Pin = GPIO_PIN_13;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : PA1 */
+  GPIO_InitStruct.Pin = GPIO_PIN_1;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
@@ -345,50 +355,15 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI1_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI1_IRQn);
+
   /* USER CODE BEGIN MX_GPIO_Init_2 */
   /* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
-
-void DoubleToString( char* buffer, size_t size, double value )
-{
-    memset( buffer, 0, size );
-
-    size_t position = 0;
-    
-    if ( value < 0.0 && size > 0 )
-    {
-        buffer[ position++ ] = '-';
-        value = fabs( value );
-    }
-
-    int32_t exponent = ( int32_t )value;
-    // 0.000005 round to 5 digits after dot
-    double mantissa = value - exponent  + 0.000005;
-
-    size_t out_size = snprintf( NULL, 0, "%li", exponent );
-
-    if ( position + out_size + 3 > size )
-        return;
-
-    position += sprintf( buffer + position, "%li", exponent );
-    buffer[ position++ ] = '.';
-
-    for ( size_t i = position; i < position + 5; ++i )
-    {
-        if ( i >= size - 1 )
-            return;
-        
-        mantissa *= 10.0;
-        exponent = ( int32_t )( mantissa );
-        mantissa = mantissa - exponent;
-        
-        sprintf( buffer + i, "%li", exponent );
-    }
-
-    buffer[ size - 1 ] = '\0';
-}
 
 /* USER CODE END 4 */
 

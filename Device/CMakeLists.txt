@@ -46,12 +46,33 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
+    App/app.c
+    App/esp01.c
+    App/gy86.c
+    App/ring_buffer.c
+    App/serial_port.c
+    App/sonar.c
+    App/timebase.c
+    App/usb_link.c
+    # Protocol and navigation shared with the Visualizer
+    ../Shared/src/navigation.c
+    ../Shared/src/protocol.c
+    ../Shared/src/sensors.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
+    App
+    ../Shared/include
 )
+
+# Stricter warnings for our own code (not the generated drivers)
+set_source_files_properties(
+    App/app.c App/esp01.c App/gy86.c App/ring_buffer.c App/serial_port.c
+    App/sonar.c App/timebase.c App/usb_link.c
+    ../Shared/src/navigation.c ../Shared/src/protocol.c ../Shared/src/sensors.c
+    PROPERTIES COMPILE_OPTIONS "-Wshadow;-Wconversion;-Wdouble-promotion;-Werror")
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE

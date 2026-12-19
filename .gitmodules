@@ -1,0 +1,12 @@
+[submodule "Visualizer/external/Window"]
+	path = Visualizer/external/Window
+	url = https://github.com/lazyGeeek/Window.git
+	branch = SDL3
+[submodule "Visualizer/external/UI"]
+	path = Visualizer/external/UI
+	url = https://github.com/lazyGeeek/UI.git
+	branch = main
+[submodule "Visualizer/external/OpenGL"]
+	path = Visualizer/external/OpenGL
+	url = https://github.com/lazyGeeek/OpenGL.git
+	branch = main

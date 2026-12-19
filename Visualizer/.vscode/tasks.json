@@ -1,0 +1,143 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Thirdparty: Build Dependencies",
+            "type": "shell",
+            "command": "python",
+            "args": [
+                "${workspaceFolder}/thirdparty/build_dependencies.py"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Configure Debug",
+            "type": "shell",
+            "command": "cmake --preset debug",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Build Debug",
+            "type": "shell",
+            "command": "cmake --build --preset debug",
+            "dependsOn": "CMake: Configure Debug",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Configure Release",
+            "type": "shell",
+            "command": "cmake --preset release",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Build Release",
+            "type": "shell",
+            "command": "cmake --build --preset release",
+            "dependsOn": "CMake: Configure Release",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Configure Tests",
+            "type": "shell",
+            "command": "cmake --preset tests",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Build Tests",
+            "type": "shell",
+            "command": "cmake --build --preset tests",
+            "dependsOn": "CMake: Configure Tests",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Unit Tests: Run Tests",
+            "type": "shell",
+            "command": "ctest --preset tests",
+            "dependsOn": "CMake: Build Tests",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Configure ASan/UBSan",
+            "type": "shell",
+            "command": "cmake --preset asan",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Build ASan/UBSan",
+            "type": "shell",
+            "command": "cmake --build --preset asan",
+            "dependsOn": "CMake: Configure ASan/UBSan",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Unit Tests: Run With ASan/UBSan",
+            "type": "shell",
+            "command": "ctest --preset asan",
+            "dependsOn": "CMake: Build ASan/UBSan",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Configure TSan",
+            "type": "shell",
+            "command": "cmake --preset tsan",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Build TSan",
+            "type": "shell",
+            "command": "cmake --build --preset tsan",
+            "dependsOn": "CMake: Configure TSan",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Unit Tests: Run With TSan",
+            "type": "shell",
+            "command": "ctest --preset tsan",
+            "dependsOn": "CMake: Build TSan",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Configure Coverage",
+            "type": "shell",
+            "command": "cmake --preset coverage",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Build Coverage",
+            "type": "shell",
+            "command": "cmake --build --preset coverage",
+            "dependsOn": "CMake: Configure Coverage",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Unit Tests: Run With Coverage",
+            "type": "shell",
+            "command": "ctest --preset coverage",
+            "dependsOn": "CMake: Build Coverage",
+            "group": "test",
+            "problemMatcher": []
+        }
+    ]
+}
